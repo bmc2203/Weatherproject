@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Weather Search</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body id="body">
+  <div class="container">
+    <h1>Weather Search</h1>
+    <p class="subtitle">Get current weather anywhere in the world</p>
+    
+    <div class="search">
+      <input type="text" id="cityInput" placeholder="Enter city name">
+      <button id="searchBtn"><i class="fas fa-search"></i> Search</button>
+    </div>
+
+    <div id="weatherContainer" class="weather-container"></div>
+    <div id="errorMsg" class="error"></div>
+  </div>
+
+  <script>
+    const searchBtn = document.getElementById('searchBtn');
+    const cityInput = document.getElementById('cityInput');
+    const weatherContainer = document.getElementById('weatherContainer');
+    const errorMsg = document.getElementById('errorMsg');
+
+    async function fetchWeather(city) {
+      errorMsg.innerText = '';
+      weatherContainer.innerHTML = '<div class="loading">Loading...</div>';
+
+      try {
+        const res = await fetch(`/api/weather/?city=${city}`);
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.detail || 'Unknown error');
+        }
+
+        renderWeather(data);
+      } catch (err) {
+        weatherContainer.innerHTML = '';
+        errorMsg.innerText = err.message;
+      }
+    }
+
+    function setWeatherBackground(mainWeather) {
+      const body = document.getElementById('body');
+      body.className = ''; // reset previous
+      switch(mainWeather.toLowerCase()) {
+        case 'clear': body.classList.add('clear'); break;
+        case 'clouds': body.classList.add('clouds'); break;
+        case 'rain': case 'drizzle': body.classList.add('rain'); break;
+        case 'thunderstorm': body.classList.add('thunderstorm'); break;
+        case 'snow': body.classList.add('snow'); break;
+        case 'smoke': case 'haze': case 'mist': body.classList.add('smoke'); break;
+        default: body.classList.add('default');
+      }
+    }
+
+    function renderWeather(data) {
+      const w = data.interesting;
+      const icon = data.vendor_response.weather[0]?.icon || '01d';
+      setWeatherBackground(w.weather_main);
+
+      const weatherHTML = `
+        <div class="card fade-in">
+          <div class="card-left">
+            <h2>${data.queried_city}</h2>
+            <div class="weather-icon">
+              <img src="https://openweathermap.org/img/wn/${icon}@2x.png" alt="${w.weather_description}">
+            </div>
+            <div class="temp">${w.temperature_c}°C</div>
+            <div class="desc">${w.weather_main} — ${w.weather_description}</div>
+          </div>
+          <div class="card-right">
+            <div class="extras">
+              <div class="badge"><i class="fas fa-temperature-high"></i> Feels: ${w.feels_like_c}°C</div>
+              <div class="badge"><i class="fas fa-tint"></i> Humidity: ${w.humidity_pct}%</div>
+              <div class="badge"><i class="fas fa-tachometer-alt"></i> Pressure: ${w.pressure_hpa} hPa</div>
+              <div class="badge"><i class="fas fa-wind"></i> Wind: ${w.wind_speed_m_s} m/s</div>
+            </div>
+            <div class="badge">Sunrise: ${new Date(w.sunrise_utc*1000).toLocaleTimeString()}</div>
+            <div class="badge">Sunset: ${new Date(w.sunset_utc*1000).toLocaleTimeString()}</div>
+            <div class="badge">${data.cached ? 'From Cache' : 'Live Data'}</div>
+          </div>
+        </div>
+      `;
+      weatherContainer.innerHTML = weatherHTML;
+    }
+
+    searchBtn.addEventListener('click', () => {
+      const city = cityInput.value.trim();
+      if (city) fetchWeather(city);
+    });
+
+    cityInput.addEventListener('keyup', (e) => {
+      if (e.key === 'Enter') searchBtn.click();
+    });
+  </script>
+</body>
+</html>
